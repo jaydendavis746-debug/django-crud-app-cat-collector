@@ -3,21 +3,31 @@ from django.views.generic import ListView, DetailView
 from django.views.generic.edit import CreateView, UpdateView, DeleteView
 from django.urls import reverse_lazy
 
+from django.contrib.auth.views import LoginView
+from django.contrib.auth import login
+from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth.decorators import login_required
+
 from .models import Cat, Toy
 from .forms import FeedingForm
 
 # Create your views here.
 
-def home(request):
-  return render(request, 'home.html')
+class Home(LoginView):
+    template_name = 'home.html'
 
 def about(request):
   return render(request, 'about.html')
 
-class CatList(ListView):
-  model = Cat
 
-class CatDetail(DetailView):
+class CatList(LoginRequiredMixin, ListView):
+  model = Cat
+  def get_queryset(self):
+    return Cat.objects.filter(user=self.request.user)
+
+
+class CatDetail(LoginRequiredMixin, DetailView):
   model = Cat
 
   def get_context_data(self, **kwargs):
@@ -28,20 +38,26 @@ class CatDetail(DetailView):
      return context
 
 
-class CatCreate(CreateView):
+class CatCreate(LoginRequiredMixin, CreateView):
   model = Cat
   fields = ['name', 'breed', 'description', 'age']
+  
+  def form_valid(self, form):
+      form.instance.user = self.request.user 
+      return super().form_valid(form)
 
 
-class CatUpdate(UpdateView):
+
+class CatUpdate(LoginRequiredMixin, UpdateView):
     model = Cat
     # Let's disallow the renaming of a cat by excluding the name field!
     fields = ['breed', 'description', 'age']
 
-class CatDelete(DeleteView):
+class CatDelete(LoginRequiredMixin, DeleteView):
     model = Cat
     success_url = reverse_lazy('cat-index')
 
+@login_required
 def add_feeding(request, pk):
   form = FeedingForm(request.POST)
   if form.is_valid():
@@ -52,30 +68,46 @@ def add_feeding(request, pk):
   return redirect('cat-detail',pk=pk)
 
 
-class ToyCreate(CreateView):
+class ToyCreate(LoginRequiredMixin, CreateView):
   model = Toy
   fields = '__all__'
 
-class ToyList(ListView):
+class ToyList(LoginRequiredMixin, ListView):
   model = Toy 
 
-class ToyDetail(DetailView):
+class ToyDetail(LoginRequiredMixin, DetailView):
    model = Toy
 
-class ToyUpdate(UpdateView):
+class ToyUpdate(LoginRequiredMixin, UpdateView):
    model = Toy
    fields = ['name', 'color']
 
-class ToyDelete(DeleteView):
+class ToyDelete(LoginRequiredMixin, DeleteView):
    model = Toy
    success_url = reverse_lazy('toy-index')
 
+@login_required
 def associate_toy(request, cat_id, toy_id):
    Cat.objects.get(id=cat_id).toys.add(toy_id)
    return redirect('cat-detail', pk=cat_id)
 
+@login_required
 def remove_toy(request, cat_id, toy_id):
   cat = Cat.objects.get(id=cat_id)
   cat.toys.remove(toy_id)
   return redirect('cat-detail', pk=cat_id)
 
+def signup(request):
+    error_message = ''
+    if request.method == 'POST':
+        form = UserCreationForm(request.POST)
+        if form.is_valid():
+            user = form.save()
+            login(request, user)
+            return redirect('cat-index')
+        else:
+            error_message = 'Invalid sign up - try again'
+    form = UserCreationForm()
+    context = {'form': form, 'error_message': error_message}
+    return render(request, 'signup.html', context)
+    

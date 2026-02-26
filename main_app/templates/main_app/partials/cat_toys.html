@@ -11,7 +11,7 @@
       {% if cat.toys.count %} 
       {% for toy in cat.toys.all %}
         <div class="toy-container">
-          <div class="color-block" style="background-color: {{ toy.color }}"></div>
+          <div class="color-block" style="background-color: {{ toy.color }} "></div>
           <a href="{% url 'toy-detail' toy.id %}">
             <p>A {{ toy.color }} {{ toy.name }}</p>
           </a>
